@@ -10,6 +10,31 @@ const location = {
   admin1: "São Paulo",
 };
 
+const daily = {
+  time: [
+    "2026-12-18",
+    "2026-12-19",
+    "2026-12-20",
+    "2026-12-21",
+    "2026-12-22",
+    "2026-12-23",
+    "2026-12-24",
+  ],
+  temperature_2m_max: [29, 28, 27, 30, 26, 31, 25],
+  temperature_2m_min: [18, 17, 16, 19, 15, 20, 14],
+  weather_code: [0, 1, 2, 3, 45, 61, 95],
+};
+
+const dailyDescriptions = [
+  "Céu limpo",
+  "Principalmente limpo",
+  "Parcialmente nublado",
+  "Encoberto",
+  "Névoa",
+  "Chuva fraca",
+  "Tempestade",
+];
+
 test.beforeEach(async ({ page }) => {
   await page.route("**/v1/search?**", (route) =>
     route.fulfill({ json: { results: [location] } }),
@@ -24,6 +49,7 @@ test.beforeEach(async ({ page }) => {
           wind_speed_10m: 10,
           relative_humidity_2m: 62,
         },
+        daily,
       },
     }),
   );
@@ -51,6 +77,33 @@ test("baseline: busca uma cidade e apresenta o clima atual", async ({
   await expect(card).toContainText("Principalmente limpo");
   await expect(card).toContainText("Vento: 10 km/h");
   await expect(card).toContainText("Umidade: 62%");
+});
+
+test("CA5.1-CA5.3: apresenta a previsão diária de sete dias", async ({
+  page,
+}) => {
+  await searchAndSelectCity(page);
+
+  const forecast = page.getByLabel("Previsão de 7 dias para São Paulo");
+  await expect(forecast).toBeVisible();
+
+  const entries = forecast.getByRole("listitem");
+  await expect(entries).toHaveCount(7);
+
+  for (let index = 0; index < 7; index++) {
+    const entry = entries.nth(index);
+    await expect(entry).toContainText(daily.time[index]);
+    await expect(entry).toContainText(
+      `Máxima: ${daily.temperature_2m_max[index]}°C`,
+    );
+    await expect(entry).toContainText(
+      `Mínima: ${daily.temperature_2m_min[index]}°C`,
+    );
+    await expect(entry).toContainText(dailyDescriptions[index]);
+    await expect(
+      entry.getByRole("img", { name: dailyDescriptions[index] }),
+    ).toBeVisible();
+  }
 });
 
 test("CA1.4: apresenta erro quando a busca de cidades falha", async ({
@@ -88,6 +141,7 @@ test("CA2.5: apresenta loading enquanto consulta o clima", async ({ page }) => {
           wind_speed_10m: 10,
           relative_humidity_2m: 62,
         },
+        daily,
       },
     });
   });
